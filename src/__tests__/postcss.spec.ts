@@ -1,6 +1,6 @@
 import postcssEngine from "postcss";
 import presetEnv from "postcss-preset-env";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { postcss } from "../postcss.js";
 
 /**
