@@ -4,6 +4,12 @@
  */
 
 /**
+ * Every JavaScript and TypeScript source extension. This is the scope of the
+ * core rules in `base`: TypeScript files get the same rules as plain JavaScript.
+ */
+export const SOURCE_FILES = ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"];
+
+/**
  * Test and test-adjacent files. Covers spec/test files, Vitest benchmark files,
  * and anything under a `__tests__/` directory (helpers, fixtures, factories that
  * aren't named `.spec`/`.test`). Used by every fragment that relaxes rules for

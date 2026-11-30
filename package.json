@@ -50,7 +50,7 @@
   },
   "peerDependencies": {
     "postcss-preset-env": "^11",
-    "vite-plus": "*"
+    "vite-plus": ">=1.7.0"
   },
   "peerDependenciesMeta": {
     "postcss-preset-env": {
@@ -58,6 +58,7 @@
     }
   },
   "devDependencies": {
+    "@astrojs/compiler-rs": "^0.5.3",
     "@types/node": "^25.9.1",
     "@varlock/bumpy": "^1.7.0",
     "@vitest/coverage-v8": "catalog:",

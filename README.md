@@ -17,6 +17,10 @@ Shared [Vite+][viteplus] configurations (Oxlint, Oxfmt, and TypeScript)
 vp add @saeris/configs
 ```
 
+Requires Vite+ 1.7.0 or newer. Oxlint refuses to load a config that names a
+rule it doesn't know (`Rule '…' not found in plugin '…'`), so upgrade Vite+
+together with this package.
+
 ## 🔧 Usage
 
 The package exposes two ready-to-use exports — `lint` and `fmt` — that drop
@@ -32,11 +36,17 @@ export default defineConfig({ lint, fmt });
 
 - **`lint`** — the sensible default Oxlint config for a TypeScript library:
   `base` + `imports` + `promise` + `typescript` + `type-aware` + `vitest`.
-- **`fmt`** — the shared Oxfmt house style (120 columns, two-space indent,
-  double quotes, semicolons, no trailing commas).
+- **`fmt`** — the shared Oxfmt house style (80 columns, two-space indent,
+  double quotes, semicolons, no trailing commas). `.astro` files are left
+  alone by default; opt in with `{ ...fmt, astro: true }`, which needs
+  `@astrojs/compiler-rs` installed (Astro 7+ already depends on it).
 
 > Oxlint has no stylistic/layout rules — formatting is owned entirely by Oxfmt.
 > Everything the old ESLint "stylistic" ruleset did now lives in `fmt`.
+
+Severities mean the same thing in every fragment. An **error** is a likely bug
+or a convention that must not creep in. A **warning** does not block you while
+you work, but it is meant to be fixed before the change merges.
 
 ## 🧩 Scoped configs
 
@@ -46,13 +56,13 @@ Every scoped export is an `OxlintConfig` _fragment_; combine them with
 
 | Export       | Plugins                           | Notes                                                                     |
 | ------------ | --------------------------------- | ------------------------------------------------------------------------- |
-| `base`       | `oxc`, `unicorn`                  | Vanilla rules, `correctness` category, JS-file + Node-script overrides    |
+| `base`       | `oxc`, `unicorn`                  | Core, `oxc` and `unicorn` rules for JS **and** TS, `correctness` category |
 | `imports`    | `import`                          | Import hygiene + default-export exceptions (config, stories, Next routes) |
 | `promise`    | `promise`                         | Async / Promise correctness                                               |
-| `typescript` | `typescript`                      | Syntactic TS rules (no type info required)                                |
+| `typescript` | `typescript`                      | Syntactic TS rules (no type info) + TS settings for `base`'s core rules   |
 | `typeAware`  | `typescript`                      | Typed TS rules; sets `options.typeAware`/`typeCheck`                      |
 | `vitest`     | `vitest`                          | Test-file rules + type-aware relaxations, scoped to `TEST_FILES`          |
-| `react`      | `react`, `react-perf`, `jsx-a11y` | React + hooks + a11y; **not** in the default `lint`                       |
+| `react`      | `react`, `react-perf`, `jsx-a11y` | React, hooks, React Compiler + a11y; **not** in the default `lint`        |
 | `next`       | `nextjs`                          | Next.js plugin rules (fonts, scripts, `<Image>`, head)                    |
 
 `react` and `next` are framework-specific, so they are deliberately left out of
@@ -66,6 +76,18 @@ import { mergeLint, lint, react, next } from "@saeris/configs";
 export default defineConfig({ lint: mergeLint(lint, react, next) });
 ```
 
+> **JavaScript and TypeScript get the same core rules.** `base` applies to every
+> source extension (`SOURCE_FILES`, exported: `js`, `mjs`, `cjs`, `jsx`, `ts`,
+> `mts`, `cts`, `tsx`). `typescript` then re-tunes the few core rules that need
+> different options in TypeScript (`no-unused-vars`, `no-shadow`,
+> `no-use-before-define`, …) and turns off two that are wrong there: `no-undef`
+> (the compiler resolves identifiers) and `no-duplicate-imports` (a type import
+> beside a value import is fine; `import/no-duplicates` covers the rest).
+> `typeAware` swaps `no-implied-eval`, `no-throw-literal`, `require-await` and
+> `prefer-promise-reject-errors` for their typed equivalents. Oxlint has no
+> separate `@typescript-eslint/no-shadow`-style extension rules: the core rule
+> understands TypeScript, so that is the name to override.
+>
 > **Test files** get relaxed type-aware rules (casts, structural `async` mocks,
 > `@deprecated` usage, void-schema assertions, no explicit return types, …) plus
 > relaxed test-authoring rules that fight idiomatic patterns — including
@@ -78,10 +100,19 @@ export default defineConfig({ lint: mergeLint(lint, react, next) });
 >
 > **Node globals** (`process`, `__dirname`, …) and `no-console` are enabled only
 > for Node-shaped files — `scripts/**`, standalone `*.{mjs,cjs}` tooling, and
-> config files — not globally. This keeps `src/**` honest: `no-undef` still
-> flags an accidental `process` in browser/isomorphic library code. A
+> config files — not globally. This keeps `src/**` honest: an accidental
+> `process` in browser/isomorphic library code is still flagged, by `no-undef`
+> in JavaScript and by the type checker in TypeScript. A
 > Node-targeted library opts in with its own top-level `env: { node: true }`
 > (oxlint env is additive, so it coexists with the `browser` env from `react`).
+>
+> **Modern built-ins are expected.** `base` asks for `.at()`, `.toSorted()`,
+> `.replaceAll()`, `structuredClone`, `import.meta.dirname` and numeric
+> separators (`10_000`), so it assumes an ES2023 runtime and Node 20.11 or
+> newer. `new URL("./file", import.meta.url)` keeps its `./` prefix
+> (`unicorn/relative-url-style` is set to `"always"`).
+>
+> **`.yarn/` is ignored.** Yarn's vendored release bundle is not project code.
 
 ## 🪢 Composing with `mergeLint`
 
@@ -132,8 +163,9 @@ live in `imports` (not the `next` scope) so they apply whether or not you pull
 in the framework-specific rules.
 
 > Import rules use Oxlint's `import/` prefix, not `import-x/`. Oxlint registers
-> its native import plugin under `import/`; the `import-x/` prefix is silently
-> ignored. Confirm rule names with `vp lint --rules`.
+> its native import plugin under `import/`; a rule under an unknown prefix such
+> as `import-x/` is silently ignored, while an unknown rule under a known prefix
+> fails the whole run. Confirm rule names with `vp lint --rules`.
 
 ## 📐 TypeScript config
 

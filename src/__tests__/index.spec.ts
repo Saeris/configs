@@ -1,5 +1,5 @@
 import type { OxlintConfig } from "vite-plus/lint";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import tsconfig from "../tsconfig.base.json" with { type: "json" };
 import {
   base,
@@ -14,6 +14,28 @@ import {
   vitest
 } from "../index.js";
 import { fired, lintFixture } from "./lintFixture.js";
+
+const collectRuleNames = (config: OxlintConfig): string[] => {
+  const names: string[] = [];
+  if (config.rules) names.push(...Object.keys(config.rules));
+  for (const override of config.overrides ?? []) {
+    if (override.rules) names.push(...Object.keys(override.rules));
+  }
+  return names;
+};
+
+const collectGlobs = (config: OxlintConfig): string[] =>
+  (config.overrides ?? []).flatMap((override) => override.files);
+
+// The same module, with or without type annotations: an unused variable, a
+// loose comparison and a Node global.
+const source = (annotation: string): string =>
+  `export const run = (input${annotation})${annotation} => {
+  const unused = 1;
+  if (input == 3) return 0;
+  return Number(process.env.X);
+};
+`;
 
 describe("mergeLint", () => {
   it("unions and de-duplicates plugins so composing fragments never drops a base plugin", () => {
@@ -56,6 +78,31 @@ describe("mergeLint", () => {
 
     expect(merged.plugins).toBeUndefined();
     expect(merged.overrides).toBeUndefined();
+  });
+
+  it("leaves the fragments it merges untouched, since they are shared exports", () => {
+    // The merge extends its accumulator in place. If a fragment ever became
+    // that accumulator, composing `lint` would rewrite `base` for everyone
+    // importing it afterwards.
+    const first: OxlintConfig = {
+      plugins: ["oxc"],
+      rules: { eqeqeq: "error" }
+    };
+    const second: OxlintConfig = {
+      plugins: ["import"],
+      rules: { eqeqeq: "off" }
+    };
+
+    mergeLint(first, second);
+
+    expect(first).toStrictEqual({
+      plugins: ["oxc"],
+      rules: { eqeqeq: "error" }
+    });
+    expect(second).toStrictEqual({
+      plugins: ["import"],
+      rules: { eqeqeq: "off" }
+    });
   });
 });
 
@@ -126,15 +173,6 @@ describe("rule-name prefixes", () => {
     "vue"
   ]);
 
-  const collectRuleNames = (config: OxlintConfig): string[] => {
-    const names: string[] = [];
-    if (config.rules) names.push(...Object.keys(config.rules));
-    for (const override of config.overrides ?? []) {
-      if (override.rules) names.push(...Object.keys(override.rules));
-    }
-    return names;
-  };
-
   const fragments: [string, OxlintConfig][] = [
     ["base", base],
     ["imports", imports],
@@ -182,9 +220,6 @@ describe("override file globs", () => {
   // error, so the scoped rules never apply. Brace expansion ({js,ts,...}) is
   // the supported equivalent. This guards every fragment's override globs
   // against reintroducing extglob, which is as silent as the import-x/ bug.
-  const collectGlobs = (config: OxlintConfig): string[] =>
-    (config.overrides ?? []).flatMap((override) => override.files);
-
   const fragments: [string, OxlintConfig][] = [
     ["base", base],
     ["imports", imports],
@@ -345,5 +380,77 @@ describe("vitest plugin scoping (behavioral)", () => {
     });
     const diagnostics = lintFixture(consumer, { "app.spec.ts": noExpect });
     expect(fired(diagnostics, "expect-expect", "app.spec.ts")).toBe(false);
+  });
+});
+
+describe("core rules reach TypeScript (behavioral)", () => {
+  // `base` holds the core rule set and is meant for JavaScript AND TypeScript.
+  // It once targeted `.js` only, and a leftover ESLint-era override then turned
+  // the TypeScript-aware core rules (`no-unused-vars`, `no-shadow`, …) off for
+  // `.ts`, so TypeScript sources ran with almost no core rules at all. The same
+  // mistakes in both languages must produce the same diagnostics. Composed
+  // without `typeAware`, per the note above.
+  const diagnostics = lintFixture(mergeLint(base, typescript), {
+    "src/app.js": source(""),
+    "src/app.ts": source(": number")
+  });
+
+  it.each(["src/app.js", "src/app.ts"])(
+    "applies the core rules to %s",
+    (file) => {
+      expect(fired(diagnostics, "eqeqeq", file)).toBe(true);
+      expect(fired(diagnostics, "no-unused-vars", file)).toBe(true);
+    }
+  );
+
+  it("leaves identifier resolution to the compiler in TypeScript", () => {
+    // `no-undef` cannot see ambient types and globals; the type checker can.
+    // It stays on for JavaScript, where nothing else catches a typo'd global.
+    expect(fired(diagnostics, "no-undef", "src/app.js")).toBe(true);
+    expect(fired(diagnostics, "no-undef", "src/app.ts")).toBe(false);
+  });
+});
+
+describe("vendored Yarn release (behavioral)", () => {
+  // `yarnPath` commits Yarn's bundle to `.yarn/releases/`. It opens with a
+  // blanket `/* eslint-disable */`, the one thing `no-abusive-eslint-disable`
+  // reports, so without the ignore every Yarn project carries a warning it
+  // cannot fix. The same directive in project code must still be reported.
+  const blanketDisable = `/* eslint-disable */\nmodule.exports = {};\n`;
+  const diagnostics = lintFixture(base, {
+    ".yarn/releases/yarn-4.19.0.cjs": blanketDisable,
+    "tool.cjs": blanketDisable
+  });
+
+  it("skips the bundle Yarn vendors into the repository", () => {
+    expect(
+      diagnostics.filter(({ filename }) => filename.includes(".yarn/"))
+    ).toStrictEqual([]);
+  });
+
+  it("still reports a blanket disable in project code", () => {
+    expect(fired(diagnostics, "no-abusive-eslint-disable", "tool.cjs")).toBe(
+      true
+    );
+  });
+});
+
+describe("relative URL style (behavioral)", () => {
+  // `new URL("./file", import.meta.url)` is how ESM code locates a sibling
+  // file, and bundlers pattern-match that exact shape to emit assets. The rule
+  // is set to require the `./` prefix; its default would strip it.
+  const diagnostics = lintFixture(base, {
+    "src/prefixed.js": `export const a = new URL("./data.json", import.meta.url);\n`,
+    "src/bare.js": `export const a = new URL("data.json", import.meta.url);\n`
+  });
+
+  it("accepts the `./` form", () => {
+    expect(fired(diagnostics, "relative-url-style", "src/prefixed.js")).toBe(
+      false
+    );
+  });
+
+  it("reports the bare form", () => {
+    expect(fired(diagnostics, "relative-url-style", "src/bare.js")).toBe(true);
   });
 });
