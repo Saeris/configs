@@ -46,10 +46,9 @@ import type { OxlintConfig } from "vite-plus/lint";
  */
 export const mergeLint = (...configs: OxlintConfig[]): OxlintConfig =>
   configs.reduce<OxlintConfig>((acc, config) => {
-    const merged: OxlintConfig = {
-      ...acc,
-      ...config
-    };
+    // Only the fields that need more than "last fragment wins". They are
+    // computed from `acc` before `config` is copied over it below.
+    const merged: OxlintConfig = {};
 
     if (acc.plugins ?? config.plugins) {
       merged.plugins = [
@@ -97,5 +96,7 @@ export const mergeLint = (...configs: OxlintConfig[]): OxlintConfig =>
       ];
     }
 
-    return merged;
+    // `acc` is the fresh object this reduce owns, so it is extended in place
+    // instead of being re-spread for every fragment.
+    return Object.assign(acc, config, merged);
   }, {});

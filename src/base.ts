@@ -1,13 +1,17 @@
 import type { OxlintConfig } from "vite-plus/lint";
-import { TEST_FILES } from "./globs.js";
+import { SOURCE_FILES, TEST_FILES } from "./globs.js";
 
 /**
- * Base config: vanilla ESLint-equivalent rules from the `oxc` and `unicorn`
- * plugins, plus the global `correctness` category and built-in environment.
+ * Base config: the core ESLint-equivalent rules plus the adopted `oxc` and
+ * `unicorn` plugin rules, the global `correctness` category and the built-in
+ * environment.
  *
- * The bulk of the rules live in a `**\/*.{js,mjs,cjs,jsx}` override so they target
- * JavaScript files; TypeScript files turn many of them off in favour of the
- * typed equivalents (see {@link "./typescript".typescript}).
+ * The bulk of the rules live in one override covering JavaScript *and*
+ * TypeScript sources ({@link "./globs".SOURCE_FILES}), so both get the same
+ * treatment. {@link "./typescript".typescript} then re-tunes the handful that
+ * need TypeScript-specific options or make no sense once a compiler resolves
+ * names, and {@link "./type-aware".typeAware} swaps a few for their typed
+ * equivalents.
  *
  * Node globals (`process`, `__dirname`, etc.) and `no-console` relaxation are
  * scoped to Node-shaped files — `scripts/**`, `*.{mjs,cjs}` tooling, and config
@@ -23,9 +27,13 @@ export const base: OxlintConfig = {
   env: {
     builtin: true
   },
+  // Yarn's vendored release bundle (`yarnPath`) is not project code. It opens
+  // with a blanket `/* eslint-disable */`, which silences every rule except
+  // the one that reports blanket disables.
+  ignorePatterns: [".yarn/**"],
   overrides: [
     {
-      files: ["**/*.{js,mjs,cjs,jsx}"],
+      files: SOURCE_FILES,
       rules: {
         "array-callback-return": [
           "warn",
@@ -38,7 +46,7 @@ export const base: OxlintConfig = {
         "for-direction": "error",
         "getter-return": "error",
         "no-async-promise-executor": "error",
-        "no-await-in-loop": "error",
+        "no-await-in-loop": "warn",
         "no-class-assign": "error",
         "no-compare-neg-zero": "error",
         "no-cond-assign": ["error", "always"],
@@ -84,17 +92,19 @@ export const base: OxlintConfig = {
         "no-unexpected-multiline": "off",
         "no-unmodified-loop-condition": "warn",
         "no-unreachable": "error",
+        "no-unreachable-loop": "error",
         "no-unsafe-finally": "error",
         "no-unsafe-negation": "error",
         "no-unsafe-optional-chaining": "error",
         "no-unused-private-class-members": "warn",
-        "no-unused-vars": "warn",
+        "no-unused-vars": "error",
         "no-use-before-define": [
-          "error",
+          "warn",
           {
             functions: false
           }
         ],
+        "no-useless-assignment": "error",
         "no-useless-backreference": "error",
         "use-isnan": "error",
         "valid-typeof": "error",
@@ -116,6 +126,7 @@ export const base: OxlintConfig = {
           }
         ],
         eqeqeq: ["error", "smart"],
+        "func-name-matching": "off",
         "func-names": "off",
         "func-style": [
           "error",
@@ -126,8 +137,17 @@ export const base: OxlintConfig = {
         ],
         "grouped-accessor-pairs": "error",
         "guard-for-in": "error",
+        "id-denylist": "off",
+        "id-match": "off",
         "id-length": "off",
         "init-declarations": "off",
+        "logical-assignment-operators": [
+          "error",
+          "always",
+          {
+            enforceForIfStatements: true
+          }
+        ],
         "max-classes-per-file": "off",
         "max-depth": "off",
         "max-lines": "off",
@@ -136,23 +156,18 @@ export const base: OxlintConfig = {
         "max-params": "off",
         "max-statements": "off",
         "new-cap": [
-          "error",
+          "warn",
           {
             newIsCap: true
           }
         ],
         "no-alert": "error",
         "no-array-constructor": "off",
-        "no-bitwise": [
-          "error",
-          {
-            allow: ["~"]
-          }
-        ],
+        "no-bitwise": "off",
         "no-caller": "error",
         "no-case-declarations": "error",
         "no-console": "warn",
-        "no-continue": "error",
+        "no-continue": "off",
         "no-delete-var": "error",
         "no-div-regex": "error",
         "no-else-return": "error",
@@ -164,7 +179,7 @@ export const base: OxlintConfig = {
           }
         ],
         "no-empty-static-block": "error",
-        "no-eq-null": "error",
+        "no-eq-null": "off",
         "no-eval": "error",
         "no-extend-native": "error",
         "no-extra-bind": "error",
@@ -172,6 +187,8 @@ export const base: OxlintConfig = {
         "no-extra-label": "error",
         "no-global-assign": "error",
         "no-implicit-coercion": "off",
+        "no-implicit-globals": "off",
+        "no-implied-eval": "error",
         "no-inline-comments": "off",
         "no-iterator": "error",
         "no-label-var": "error",
@@ -192,10 +209,12 @@ export const base: OxlintConfig = {
         "no-param-reassign": "error",
         "no-plusplus": "off",
         "no-proto": "error",
-        "no-redeclare": "error",
+        "no-redeclare": "off",
         "no-regex-spaces": "error",
+        "no-restricted-exports": "off",
         "no-restricted-globals": "off",
         "no-restricted-imports": "off",
+        "no-restricted-properties": "off",
         "no-return-assign": ["error", "always"],
         "no-script-url": "error",
         "no-sequences": "error",
@@ -203,7 +222,8 @@ export const base: OxlintConfig = {
         "no-shadow-restricted-names": "error",
         "no-ternary": "off",
         "no-throw-literal": "error",
-        "no-undefined": "error",
+        "no-undefined": "off",
+        "no-underscore-dangle": "off",
         "no-unneeded-ternary": "error",
         "no-unused-expressions": "off",
         "no-unused-labels": "error",
@@ -216,27 +236,29 @@ export const base: OxlintConfig = {
         "no-useless-rename": "error",
         "no-useless-return": "error",
         "no-var": "error",
-        "no-void": [
-          "error",
-          {
-            allowAsStatement: true
-          }
-        ],
+        "no-void": "off",
         "no-warning-comments": "off",
         "no-with": "error",
+        "object-shorthand": ["error", "properties"],
+        "one-var": ["error", "never"],
         "operator-assignment": ["error", "always"],
+        "prefer-arrow-callback": "error",
         "prefer-const": "off",
         "prefer-destructuring": "off",
         "prefer-exponentiation-operator": "error",
+        "prefer-named-capture-group": "warn",
         "prefer-numeric-literals": "error",
         "prefer-object-has-own": "error",
         "prefer-object-spread": "error",
         "prefer-promise-reject-errors": "error",
+        "prefer-regex-literals": "error",
         "prefer-rest-params": "error",
         "prefer-spread": "error",
         "prefer-template": "error",
+        "preserve-caught-error": "error",
         radix: "error",
         "require-await": "error",
+        "require-unicode-regexp": "off",
         "require-yield": "error",
         "sort-imports": "off",
         "sort-keys": "off",
@@ -244,14 +266,119 @@ export const base: OxlintConfig = {
         "symbol-description": "error",
         "vars-on-top": "error",
         yoda: "error",
-        "unicode-bom": "off"
+        "unicode-bom": "off",
+        "oxc/approx-constant": "error",
+        "oxc/bad-array-method-on-arguments": "error",
+        "oxc/bad-char-at-comparison": "error",
+        "oxc/bad-comparison-sequence": "error",
+        "oxc/bad-match-all-arg": "error",
+        "oxc/bad-min-max-func": "error",
+        "oxc/bad-object-literal-comparison": "error",
+        "oxc/bad-replace-all-arg": "error",
+        "oxc/const-comparisons": "error",
+        "oxc/double-comparisons": "warn",
+        "oxc/erasing-op": "error",
+        "oxc/misrefactored-assign-op": "error",
+        "oxc/missing-throw": "error",
+        "oxc/no-accumulating-spread": "error",
+        "oxc/no-const-enum": "error",
+        "oxc/no-this-in-exported-function": "error",
+        "oxc/number-arg-out-of-range": "error",
+        "oxc/only-used-in-recursion": "warn",
+        "oxc/uninvoked-array-callback": "error",
+        "unicorn/consistent-assert": "warn",
+        "unicorn/consistent-date-clone": "warn",
+        "unicorn/consistent-empty-array-spread": "warn",
+        "unicorn/consistent-function-scoping": "warn",
+        "unicorn/custom-error-definition": "warn",
+        "unicorn/error-message": "error",
+        "unicorn/new-for-builtins": "warn",
+        "unicorn/no-abusive-eslint-disable": "warn",
+        "unicorn/no-accessor-recursion": "error",
+        "unicorn/no-array-fill-with-reference-type": "error",
+        "unicorn/no-array-method-this-argument": "warn",
+        "unicorn/no-array-reverse": "warn",
+        "unicorn/no-array-sort": "warn",
+        "unicorn/no-await-in-promise-methods": "error",
+        "unicorn/no-confusing-array-with": "error",
+        "unicorn/no-console-spaces": "error",
+        "unicorn/no-empty-file": "warn",
+        "unicorn/no-instanceof-array": "error",
+        "unicorn/no-instanceof-builtins": "warn",
+        "unicorn/no-invalid-fetch-options": "error",
+        "unicorn/no-invalid-remove-event-listener": "error",
+        "unicorn/no-length-as-slice-end": "warn",
+        "unicorn/no-lonely-if": "warn",
+        "unicorn/no-magic-array-flat-depth": "warn",
+        "unicorn/no-negation-in-equality-check": "error",
+        "unicorn/no-new-array": "warn",
+        "unicorn/no-new-buffer": "error",
+        "unicorn/no-object-as-default-parameter": "error",
+        "unicorn/no-single-promise-in-promise-methods": "warn",
+        "unicorn/no-thenable": "error",
+        "unicorn/no-unnecessary-array-flat-depth": "warn",
+        "unicorn/no-unnecessary-array-splice-count": "warn",
+        "unicorn/no-unnecessary-await": "warn",
+        "unicorn/no-unnecessary-slice-end": "warn",
+        "unicorn/no-unreadable-iife": "warn",
+        "unicorn/no-useless-collection-argument": "warn",
+        "unicorn/no-useless-error-capture-stack-trace": "warn",
+        "unicorn/no-useless-fallback-in-spread": "warn",
+        "unicorn/no-useless-length-check": "warn",
+        "unicorn/no-useless-promise-resolve-reject": "warn",
+        "unicorn/no-useless-spread": "warn",
+        "unicorn/no-useless-switch-case": "warn",
+        "unicorn/numeric-separators-style": "warn",
+        "unicorn/prefer-array-find": "warn",
+        "unicorn/prefer-array-flat": "warn",
+        "unicorn/prefer-array-flat-map": "warn",
+        "unicorn/prefer-array-index-of": "warn",
+        "unicorn/prefer-array-some": "warn",
+        "unicorn/prefer-at": "error",
+        "unicorn/prefer-bigint-literals": "warn",
+        "unicorn/prefer-blob-reading-methods": "warn",
+        "unicorn/prefer-class-fields": "warn",
+        "unicorn/prefer-classlist-toggle": "warn",
+        "unicorn/prefer-date-now": "warn",
+        "unicorn/prefer-default-parameters": "warn",
+        "unicorn/prefer-dom-node-append": "warn",
+        "unicorn/prefer-dom-node-dataset": "warn",
+        "unicorn/prefer-dom-node-remove": "warn",
+        "unicorn/prefer-import-meta-properties": "warn",
+        "unicorn/prefer-keyboard-event-key": "error",
+        "unicorn/prefer-logical-operator-over-ternary": "warn",
+        "unicorn/prefer-math-min-max": "warn",
+        "unicorn/prefer-modern-dom-apis": "warn",
+        "unicorn/prefer-modern-math-apis": "warn",
+        "unicorn/prefer-module": "warn",
+        "unicorn/prefer-native-coercion-functions": "warn",
+        "unicorn/prefer-negative-index": "warn",
+        "unicorn/prefer-node-protocol": "warn",
+        "unicorn/prefer-object-from-entries": "warn",
+        "unicorn/prefer-optional-catch-binding": "warn",
+        "unicorn/prefer-prototype-methods": "warn",
+        "unicorn/prefer-regexp-test": "warn",
+        "unicorn/prefer-response-static-json": "error",
+        "unicorn/prefer-set-size": "warn",
+        "unicorn/prefer-string-replace-all": "warn",
+        "unicorn/prefer-string-slice": "warn",
+        "unicorn/prefer-string-starts-ends-with": "warn",
+        "unicorn/prefer-string-trim-start-end": "warn",
+        "unicorn/prefer-structured-clone": "warn",
+        "unicorn/prefer-type-error": "warn",
+        "unicorn/relative-url-style": ["warn", "always"],
+        "unicorn/require-array-join-separator": "warn",
+        "unicorn/require-module-attributes": "warn",
+        "unicorn/require-number-to-fixed-digits-argument": "warn",
+        "unicorn/switch-case-braces": "warn",
+        "unicorn/switch-case-break-position": "warn",
+        "unicorn/throw-new-error": "warn"
       }
     },
     {
       files: TEST_FILES,
       rules: {
-        "no-console": "off",
-        "no-undefined": "off"
+        "no-console": "off"
       }
     },
     {

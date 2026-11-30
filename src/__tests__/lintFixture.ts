@@ -85,7 +85,7 @@ export const lintFixture = (
     return (parsed.diagnostics ?? []).map((d) => ({
       code: d.code,
       // Normalize to forward-slash relative paths for stable assertions.
-      filename: d.filename.replace(/\\/g, "/")
+      filename: d.filename.replaceAll("\\", "/")
     }));
   } finally {
     rmSync(dir, { recursive: true, force: true });

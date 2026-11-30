@@ -50,7 +50,7 @@
   },
   "peerDependencies": {
     "postcss-preset-env": "^11",
-    "vite-plus": "*"
+    "vite-plus": ">=1.7.0"
   },
   "peerDependenciesMeta": {
     "postcss-preset-env": {
@@ -58,21 +58,22 @@
     }
   },
   "devDependencies": {
+    "@astrojs/compiler-rs": "^0.5.3",
     "@types/node": "^25.9.1",
     "@varlock/bumpy": "^1.7.0",
-    "@vitest/coverage-v8": "^4.1.6",
+    "@vitest/coverage-v8": "catalog:",
     "postcss": "^8.5.15",
     "postcss-preset-env": "^11.3.0",
     "typescript": "6.0.3",
-    "vite-plus": "latest",
-    "vitest": "npm:@voidzero-dev/vite-plus-test@latest"
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   },
   "resolutions": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@latest",
-    "vitest": "npm:@voidzero-dev/vite-plus-test@latest"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vitest": "5.1.1"
   },
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "yarn@4.16.0"
+  "packageManager": "yarn@4.19.0"
 }

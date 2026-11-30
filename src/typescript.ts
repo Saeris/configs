@@ -6,10 +6,17 @@ import { TEST_FILES } from "./globs.js";
  * information (syntactic/AST-only). These are safe to run without a typed
  * program, so they live separately from {@link "./type-aware".typeAware}.
  *
- * Three overrides cooperate here:
- * - `**\/*.{ts,mts,cts,tsx}` enables the typed-flavoured rules.
- * - `**\/*.{ts,tsx}` disables the base ESLint rules that TypeScript supersedes
- *   (the `@typescript-eslint/*` variants take over).
+ * Two overrides cooperate here:
+ * - `**\/*.{ts,mts,cts,tsx}` enables the `@typescript-eslint/*` rules and
+ *   re-tunes the core rules from {@link "./base".base} that need different
+ *   options in TypeScript. Oxlint has no separate "extension" rules such as
+ *   `@typescript-eslint/no-shadow`: its core rules understand TypeScript, so
+ *   the TypeScript settings go on the core name. Turning the core name off
+ *   "in favour of the typed variant", as the ESLint config did, disables the
+ *   rule outright. Only two core rules are off here because they are wrong for
+ *   TypeScript: `no-undef` (the compiler resolves identifiers) and
+ *   `no-duplicate-imports` (a type import beside a value import is legitimate;
+ *   `import/no-duplicates` covers real duplicates).
  * - {@link "./globs".TEST_FILES} relaxes the explicit return-type rules
  *   (`explicit-function-return-type`, `explicit-module-boundary-types`) in tests.
  */
@@ -98,6 +105,7 @@ export const typescript: OxlintConfig = {
         "@typescript-eslint/prefer-enum-initializers": "error",
         "@typescript-eslint/prefer-literal-enum-member": "error",
         "@typescript-eslint/prefer-namespace-keyword": "off",
+        "@typescript-eslint/prefer-ts-expect-error": "warn",
         "@typescript-eslint/triple-slash-reference": [
           "error",
           {
@@ -109,19 +117,21 @@ export const typescript: OxlintConfig = {
           "warn",
           {
             ignoreOverrideMethods: true,
-            ignoreClassesThatImplementAnInterface: "public-fields"
+            ignoreClassesWithImplements: "public-fields"
           }
         ],
         "default-param-last": "error",
+        "@typescript-eslint/dot-notation": "off",
         "init-declarations": "off",
         "max-params": "off",
         "no-array-constructor": "off",
         "no-dupe-class-members": "error",
+        "no-duplicate-imports": "off",
         "no-loop-func": "error",
         "no-magic-numbers": "off",
-        "no-redeclare": "error",
         "no-restricted-imports": "off",
         "no-shadow": "error",
+        "no-undef": "off",
         "no-unused-expressions": "off",
         "no-unused-vars": [
           "error",
@@ -132,36 +142,13 @@ export const typescript: OxlintConfig = {
           }
         ],
         "no-use-before-define": [
-          "error",
+          "warn",
           {
             functions: true,
             classes: true
           }
         ],
         "no-useless-constructor": "error"
-      }
-    },
-    {
-      files: ["**/*.{ts,tsx}"],
-      rules: {
-        "default-param-last": "off",
-        "@typescript-eslint/dot-notation": "off",
-        "init-declarations": "off",
-        "no-array-constructor": "off",
-        "no-dupe-class-members": "off",
-        "no-duplicate-imports": "off",
-        "no-empty-function": "off",
-        "no-loop-func": "off",
-        "no-loss-of-precision": "off",
-        "no-magic-numbers": "off",
-        "no-redeclare": "off",
-        "no-shadow": "off",
-        "no-throw-literal": "off",
-        "no-unused-expressions": "off",
-        "no-unused-vars": "off",
-        "no-use-before-define": "off",
-        "no-useless-constructor": "off",
-        "require-await": "off"
       }
     },
     {

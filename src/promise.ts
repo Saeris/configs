@@ -9,12 +9,14 @@ export const promise: OxlintConfig = {
   plugins: ["promise"],
   rules: {
     "promise/always-return": "error",
+    "promise/avoid-new": "off",
     "promise/catch-or-return": [
       "error",
       {
         terminationMethod: ["catch", "finally"]
       }
     ],
+    "promise/no-callback-in-promise": "warn",
     "promise/no-multiple-resolved": "error",
     "promise/no-nesting": "warn",
     "promise/no-new-statics": "error",
@@ -24,6 +26,7 @@ export const promise: OxlintConfig = {
     "promise/param-names": "error",
     "promise/prefer-await-to-callbacks": "error",
     "promise/prefer-await-to-then": "error",
+    "promise/spec-only": "error",
     "promise/valid-params": "error"
   }
 };
