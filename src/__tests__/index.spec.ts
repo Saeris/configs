@@ -455,6 +455,25 @@ describe("relative URL style (behavioral)", () => {
   });
 });
 
+describe("explicit return types (behavioral)", () => {
+  // A return type on the outer function already types the methods it returns, so asking for it again is noise. The outer function itself must still state one.
+  const diagnostics = lintFixture(mergeLint(base, typescript), {
+    "src/typed.ts": `interface Emitter { on: (listener: () => void) => void }
+export const createEmitter = (): Emitter => ({
+  on: (listener) => { listener(); }
+});
+`,
+    "src/untyped.ts": `export const createCount = () => 1;
+`
+  });
+
+  it("asks for a return type once, on the function that defines the shape", () => {
+    const rule = "explicit-function-return-type";
+    expect(fired(diagnostics, rule, "src/typed.ts")).toBe(false);
+    expect(fired(diagnostics, rule, "src/untyped.ts")).toBe(true);
+  });
+});
+
 describe("switch statements (behavioral)", () => {
   // TypeScript proves a switch exhaustive, and a `default` would hide a case added later. JavaScript has no such check, so it still needs one.
   const body = `{
