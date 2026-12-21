@@ -37,9 +37,8 @@ export default defineConfig({ lint, fmt });
 - **`lint`** — the sensible default Oxlint config for a TypeScript library:
   `base` + `imports` + `promise` + `typescript` + `type-aware` + `vitest`.
 - **`fmt`** — the shared Oxfmt house style (80 columns, two-space indent,
-  double quotes, semicolons, no trailing commas). `.astro` files are left
-  alone by default; opt in with `{ ...fmt, astro: true }`, which needs
-  `@astrojs/compiler-rs` installed (Astro 7+ already depends on it).
+  double quotes, semicolons, no trailing commas). From Vite+ 1.11 this covers
+  `.astro` files too; add them to `ignorePatterns` to opt out.
 
 > Oxlint has no stylistic/layout rules — formatting is owned entirely by Oxfmt.
 > Everything the old ESLint "stylistic" ruleset did now lives in `fmt`.

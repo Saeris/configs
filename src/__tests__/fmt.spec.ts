@@ -39,24 +39,17 @@ const formatFixture = (
       mkdirSync(dirname(full), { recursive: true });
       writeFileSync(full, contents);
     }
-    try {
-      // The explicit `--config` matters: under `vp test`, oxfmt would otherwise
-      // look for a `vite.config.ts` and ignore the fixture's `.oxfmtrc.json`.
-      execFileSync(
-        process.execPath,
-        [oxfmtBin, "--config", ".oxfmtrc.json", ...Object.keys(files)],
-        {
-          cwd: dir,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"]
-        }
-      );
-    } catch {
-      // The exit code is deliberately not trusted. On Windows, oxfmt 0.79
-      // exits 5 on roughly one run in five that touches an `.astro` file,
-      // AFTER writing correct output. The assertions read the files instead: a
-      // run that really failed leaves them unformatted and fails there.
-    }
+    // The explicit `--config` matters: under `vp test`, oxfmt would otherwise
+    // look for a `vite.config.ts` and ignore the fixture's `.oxfmtrc.json`.
+    execFileSync(
+      process.execPath,
+      [oxfmtBin, "--config", ".oxfmtrc.json", ...Object.keys(files)],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"]
+      }
+    );
     return Object.fromEntries(
       Object.keys(files).map((relativePath) => [
         relativePath,
@@ -73,29 +66,9 @@ describe("astro formatting (behavioral)", () => {
   // and template) so a pass proves the whole component went through the
   // formatter with the shared options.
   const component = `---\nconst  props = {title:'Hello',\n count:2,}\n---\n<h1   class='title'>{props.title}</h1>\n`;
-  const script = `export const a = {b:1,\n c:2,}\n`;
 
-  it("leaves .astro files alone by default", () => {
-    // Astro formatting is opt-in until oxfmt's exit code is reliable on
-    // Windows: a shared default would make `vp check` flaky in every Astro
-    // project. The script file proves the run itself worked; only the
-    // component is exempt.
-    const formatted = formatFixture(fmt, {
-      "src/Card.astro": component,
-      "src/a.ts": script
-    });
-
-    expect(formatted["src/Card.astro"]).toBe(component);
-    expect(formatted["src/a.ts"]).toBe(`export const a = { b: 1, c: 2 };\n`);
-  });
-
-  it("formats .astro files with the shared house style once a consumer opts in", () => {
-    // The opt-in the README documents. Oxfmt skips `.astro` files silently
-    // without it, so a typo'd or renamed option would go unnoticed.
-    const formatted = formatFixture(
-      { ...fmt, astro: true },
-      { "src/Card.astro": component }
-    );
+  it("formats .astro files with the shared house style by default", () => {
+    const formatted = formatFixture(fmt, { "src/Card.astro": component });
 
     expect(formatted["src/Card.astro"]).toBe(
       `---\nconst props = { title: "Hello", count: 2 };\n---\n\n<h1 class="title">{props.title}</h1>\n`

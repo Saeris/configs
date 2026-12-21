@@ -120,6 +120,9 @@ export const typescript: OxlintConfig = {
             ignoreClassesWithImplements: "public-fields"
           }
         ],
+        // `switch-exhaustiveness-check` covers both: a `default` would hide a missing case, and listing every case beside one is deliberate.
+        "default-case": "off",
+        "unicorn/no-useless-switch-case": "off",
         "default-param-last": "error",
         "@typescript-eslint/dot-notation": "off",
         "init-declarations": "off",
@@ -138,7 +141,8 @@ export const typescript: OxlintConfig = {
           {
             vars: "local",
             args: "none",
-            ignoreRestSiblings: true
+            ignoreRestSiblings: true,
+            ignoreUsingDeclarations: true
           }
         ],
         "no-use-before-define": [

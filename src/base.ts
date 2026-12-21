@@ -46,7 +46,8 @@ export const base: OxlintConfig = {
         "for-direction": "error",
         "getter-return": "error",
         "no-async-promise-executor": "error",
-        "no-await-in-loop": "warn",
+        // Off: awaits in a loop are nearly always sequential on purpose (rate limits, retries, pagination).
+        "no-await-in-loop": "off",
         "no-class-assign": "error",
         "no-compare-neg-zero": "error",
         "no-cond-assign": ["error", "always"],
@@ -97,7 +98,13 @@ export const base: OxlintConfig = {
         "no-unsafe-negation": "error",
         "no-unsafe-optional-chaining": "error",
         "no-unused-private-class-members": "warn",
-        "no-unused-vars": "error",
+        "no-unused-vars": [
+          "error",
+          {
+            // `using _lock = acquire()` is used by being disposed.
+            ignoreUsingDeclarations: true
+          }
+        ],
         "no-use-before-define": [
           "warn",
           {
@@ -132,7 +139,9 @@ export const base: OxlintConfig = {
           "error",
           "declaration",
           {
-            allowArrowFunctions: true
+            allowArrowFunctions: true,
+            // `const plugin: Plugin = function () { this.… }`: a declaration can carry neither the type nor the typed `this`.
+            allowTypeAnnotation: true
           }
         ],
         "grouped-accessor-pairs": "error",
@@ -158,7 +167,9 @@ export const base: OxlintConfig = {
         "new-cap": [
           "warn",
           {
-            newIsCap: true
+            newIsCap: true,
+            // Diagnostic catalogues are called by their code: `diagnostics.E1001(…)`.
+            capIsNewExceptionPattern: "^diagnostics\\."
           }
         ],
         "no-alert": "error",
@@ -290,7 +301,8 @@ export const base: OxlintConfig = {
         "unicorn/consistent-date-clone": "warn",
         "unicorn/consistent-empty-array-spread": "warn",
         "unicorn/consistent-function-scoping": "warn",
-        "unicorn/custom-error-definition": "warn",
+        // Off: rejects a `name` written as a template literal.
+        "unicorn/custom-error-definition": "off",
         "unicorn/error-message": "error",
         "unicorn/new-for-builtins": "warn",
         "unicorn/no-abusive-eslint-disable": "warn",
@@ -325,10 +337,20 @@ export const base: OxlintConfig = {
         "unicorn/no-useless-error-capture-stack-trace": "warn",
         "unicorn/no-useless-fallback-in-spread": "warn",
         "unicorn/no-useless-length-check": "warn",
-        "unicorn/no-useless-promise-resolve-reject": "warn",
+        // Off: its fix leaves an `async` function without `await`, which `require-await` reports and `promise-function-async` forbids undoing.
+        "unicorn/no-useless-promise-resolve-reject": "off",
         "unicorn/no-useless-spread": "warn",
         "unicorn/no-useless-switch-case": "warn",
-        "unicorn/numeric-separators-style": "warn",
+        "unicorn/numeric-separators-style": [
+          "warn",
+          {
+            // Never group hex: code points, colors and masks are read whole, and the fix groups odd lengths unevenly.
+            hexadecimal: {
+              minimumDigits: 99,
+              groupLength: 2
+            }
+          }
+        ],
         "unicorn/prefer-array-find": "warn",
         "unicorn/prefer-array-flat": "warn",
         "unicorn/prefer-array-flat-map": "warn",
@@ -341,7 +363,8 @@ export const base: OxlintConfig = {
         "unicorn/prefer-classlist-toggle": "warn",
         "unicorn/prefer-date-now": "warn",
         "unicorn/prefer-default-parameters": "warn",
-        "unicorn/prefer-dom-node-append": "warn",
+        // Off: `append` returns nothing, so its fix breaks code that uses the node `appendChild` returns.
+        "unicorn/prefer-dom-node-append": "off",
         "unicorn/prefer-dom-node-dataset": "warn",
         "unicorn/prefer-dom-node-remove": "warn",
         "unicorn/prefer-import-meta-properties": "warn",
