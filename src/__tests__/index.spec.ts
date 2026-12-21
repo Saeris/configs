@@ -454,3 +454,82 @@ describe("relative URL style (behavioral)", () => {
     expect(fired(diagnostics, "relative-url-style", "src/bare.js")).toBe(true);
   });
 });
+
+describe("switch statements (behavioral)", () => {
+  // TypeScript proves a switch exhaustive, and a `default` would hide a case added later. JavaScript has no such check, so it still needs one.
+  const body = `{
+  switch (kind) {
+    case "a":
+      return 1;
+    case "b":
+      return 2;
+  }
+};
+`;
+  const diagnostics = lintFixture(mergeLint(base, typescript), {
+    "src/kind.ts": `export const rank = (kind: "a" | "b"): number => ${body}`,
+    "src/kind.js": `export const rank = (kind) => ${body}`
+  });
+
+  it("requires a default case only where the compiler can't check for one", () => {
+    expect(fired(diagnostics, "default-case", "src/kind.ts")).toBe(false);
+    expect(fired(diagnostics, "default-case", "src/kind.js")).toBe(true);
+  });
+});
+
+describe("deliberate patterns the shared options allow (behavioral)", () => {
+  // Each pair is a pattern consumer projects had to silence by hand, beside the mistake the same rule still has to catch. Composed without `typeAware`, per the note above.
+  const diagnostics = lintFixture(mergeLint(base, typescript, vitest), {
+    "src/using.ts": `export const run = (acquire: () => Disposable): void => {
+  using _lock = acquire();
+};
+`,
+    "src/unused.ts": `export const run = (): number => {
+  const unused = 1;
+  return 2;
+};
+`,
+    "src/typedFunction.ts": `type Plugin = (this: { name: string }) => string;
+export const plugin: Plugin = function () {
+  return this.name;
+};
+`,
+    "src/untypedFunction.ts": `export const plugin = function (): number {
+  return 1;
+};
+`,
+    "src/diagnosticCode.ts": `declare const diagnostics: { E1001: () => void };
+diagnostics.E1001();
+`,
+    "src/missingNew.ts": `declare const Widget: () => void;
+Widget();
+`,
+    "src/hex.ts": `export const codePoint = 0xfa47;
+`,
+    "src/decimal.ts": `export const timeout = 60000;
+`,
+    "src/context.spec.ts": `import { describe, it } from "vite-plus/test";
+describe("context", () => {
+  it.concurrent("asserts", (ctx) => {
+    ctx.expect(1).toBe(1);
+  });
+});
+`,
+    "src/empty.spec.ts": `import { describe, it } from "vite-plus/test";
+describe("empty", () => {
+  it("asserts nothing", () => {});
+});
+`
+  });
+
+  it.each([
+    ["no-unused-vars", "using.ts", "unused.ts"],
+    ["func-style", "typedFunction.ts", "untypedFunction.ts"],
+    ["new-cap", "diagnosticCode.ts", "missingNew.ts"],
+    ["numeric-separators-style", "hex.ts", "decimal.ts"],
+    ["expect-expect", "context.spec.ts", "empty.spec.ts"]
+  ])("%s accepts %s and still reports %s", (rule, allowed, reported) => {
+    expect(fired(diagnostics, rule, `src/${allowed}`)).toBe(false);
+    expect(fired(diagnostics, rule, `src/${reported}`)).toBe(true);
+  });
+});

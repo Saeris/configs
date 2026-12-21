@@ -41,7 +41,8 @@ export const vitest: OxlintConfig = {
         "vitest/expect-expect": [
           "error",
           {
-            assertFunctionNames: ["expect", "expect*"]
+            // `ctx.expect` is the test context's own `expect`, which concurrent tests need.
+            assertFunctionNames: ["expect", "expect*", "*.expect"]
           }
         ],
         "vitest/max-expects": "off",
@@ -110,7 +111,8 @@ export const vitest: OxlintConfig = {
         "vitest/prefer-called-exactly-once-with": "warn",
         "vitest/prefer-called-once": "warn",
         "vitest/prefer-expect-type-of": "warn",
-        "vitest/prefer-import-in-mock": "warn",
+        // Off: its fix type-checks the factory against the whole module, which rejects the partial stubs mocks usually are.
+        "vitest/prefer-import-in-mock": "off",
         "vitest/prefer-importing-vitest-globals": "warn",
         "vitest/prefer-mock-return-shorthand": "warn",
         "vitest/prefer-to-have-been-called-times": "warn",
