@@ -59,7 +59,13 @@ export const typescript: OxlintConfig = {
         "@typescript-eslint/prefer-function-type": "off",
         "@typescript-eslint/ban-ts-comment": "off",
         "@typescript-eslint/consistent-type-imports": "error",
-        "@typescript-eslint/explicit-function-return-type": "warn",
+        "@typescript-eslint/explicit-function-return-type": [
+          "warn",
+          {
+            // Since Oxlint 1.95 the rule also reports methods of a returned object, even when the enclosing function's return type already fixes theirs. This leaves function expressions to that type and still covers variables, declarations, class members and default exports.
+            allowExpressions: true
+          }
+        ],
         "@typescript-eslint/explicit-module-boundary-types": ["warn"],
         "@typescript-eslint/no-duplicate-enum-values": "error",
         "@typescript-eslint/no-dynamic-delete": "warn",
